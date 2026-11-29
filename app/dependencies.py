@@ -10,6 +10,7 @@ from app.services.auth import decode_access_token
 
 bearer_auth = HTTPBearer()
 
+
 def get_current_user(
     auth: HTTPAuthorizationCredentials = Depends(bearer_auth),
     db: Session = Depends(get_db),
@@ -35,3 +36,10 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid user id")
 
     return user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role == "admin":
+        return user
+    else:
+        raise HTTPException(status_code=403, detail="Forbidden")
