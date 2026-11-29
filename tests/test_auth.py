@@ -95,6 +95,38 @@ def test_login_nonexistent_user():
     response = client.post("/auth/login", json=nonexistent_data)
     assert response.status_code == 401
 
+# logout
+def test_logout_success():
+    # register
+    user_data = {"email": "valid-email@example.com", "password": "Test123456!"}
+    response = client.post("/auth/register", json=user_data)
+    assert response.status_code == 201
+    # login
+    response = client.post("/auth/login", json=user_data)
+    assert response.status_code == 200
+    # get refresh token
+    refresh_token = response.json()["refresh_token"]
+    token_data = {"refresh_token": refresh_token}
+    # logout
+    response = client.post("/auth/logout", json=token_data)
+    assert response.status_code == 200
+    # check refresh_token is revoked
+    with Session(engine) as db:
+        refresh_token_hashed = hash_refresh_token(refresh_token)
+        stmt = select(RefreshToken).where(RefreshToken.token_hash == refresh_token_hashed)
+        token = db.execute(stmt).scalar_one_or_none()
+        assert token is not None
+        assert token.revoked_at is not None
+    # logout again
+    response = client.post("/auth/logout", json=token_data)
+    assert response.status_code == 401
+    # refresh 
+    response = client.post("/auth/refresh", json=token_data)
+    assert response.status_code == 401
+    
+
+
+
 
 # decode access token
 def test_decode_access_token():
