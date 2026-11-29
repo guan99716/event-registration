@@ -4,6 +4,7 @@ import jwt
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+from concurrent.futures import ThreadPoolExecutor
 
 from app.main import app
 from app.services.auth import (
@@ -216,6 +217,27 @@ def test_refresh_token_revoked():
     token_data = {"refresh_token": refresh_token}
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
+
+def test_refresh_token_concurrent():
+    # register a user nad login
+    data = {"email": "test@example.com", "password": "Test123456!"}
+    response = client.post("/auth/register", json=data)
+    assert response.status_code == 201
+    # login and get refresh token
+    response = client.post("/auth/login", json=data)
+    assert response.status_code == 200
+    refresh_token = response.json()["refresh_token"]
+    token_data = {"refresh_token": refresh_token}
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        future1 = executor.submit(client.post, "/auth/refresh", json=token_data)
+        future2 = executor.submit(client.post("/auth/refresh", json=token_data))
+        response1 = future1.result()
+        response2 = future2.result()
+
+
+
+
+
 
 
 # me

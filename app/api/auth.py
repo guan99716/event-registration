@@ -100,7 +100,7 @@ def get_current_user(
 @auth_router.post("/refresh", status_code=200)
 def request_refresh_token(data: RefreshTokenRequest, db: Session = Depends(get_db)):
     refresh_token_hashed = hash_refresh_token(data.refresh_token)
-    stmt = select(RefreshToken).where(refresh_token_hashed == RefreshToken.token_hash)
+    stmt = select(RefreshToken).where(refresh_token_hashed == RefreshToken.token_hash).with_for_update()
     stored_token = db.execute(stmt).scalar_one_or_none()
     if not stored_token:
         raise HTTPException(status_code=401, detail="Invalid fresh token")
