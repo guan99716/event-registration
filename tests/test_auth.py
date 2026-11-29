@@ -179,6 +179,7 @@ def test_refresh_token_invalid():
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
 
+
 # expired
 def test_refresh_token_expired():
     refresh_token = "this_is_a_test_refresh_token_hashed"
@@ -197,6 +198,7 @@ def test_refresh_token_expired():
     token_data = {"refresh_token": refresh_token}
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
+
 
 # haven't expired, but revoked
 def test_refresh_token_revoked():
@@ -218,6 +220,7 @@ def test_refresh_token_revoked():
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
 
+
 def test_refresh_token_concurrent():
     # register a user nad login
     data = {"email": "test@example.com", "password": "Test123456!"}
@@ -230,14 +233,36 @@ def test_refresh_token_concurrent():
     token_data = {"refresh_token": refresh_token}
     with ThreadPoolExecutor(max_workers=2) as executor:
         future1 = executor.submit(client.post, "/auth/refresh", json=token_data)
-        future2 = executor.submit(client.post("/auth/refresh", json=token_data))
+        future2 = executor.submit(client.post, "/auth/refresh", json=token_data)
         response1 = future1.result()
         response2 = future2.result()
-
-
-
-
-
+        # one of them would succeed
+        assert (response1.status_code == 200 and response2.status_code == 401) or (
+            response2.status_code == 200 and response1.status_code == 401
+        )
+    old_token = refresh_token
+    if response1.status_code == 200:
+        new_token = response1.json()["refresh_token"]
+    elif response2.status_code == 200:
+        new_token = response2.json()["refresh_token"]
+    with Session(engine) as db:
+        # check there are only 2 records
+        tokens = db.execute(select(RefreshToken)).all()
+        assert len(tokens) == 2
+        old_token_hash = hash_refresh_token(old_token)
+        new_token_hash = hash_refresh_token(new_token)
+        # check old token is revoked
+        stmt1 = select(RefreshToken).where(RefreshToken.token_hash == old_token_hash)
+        token1 = db.execute(stmt1).scalar_one_or_none()
+        assert token1 is not None
+        assert token1.revoked_at is not None
+        # check new token is not revoked
+        stmt2 = select(RefreshToken).where(RefreshToken.token_hash == new_token_hash)
+        token2 = db.execute(stmt2).scalar_one_or_none()
+        assert token2 is not None
+        assert token2.revoked_at is None
+        # check old and new tokens belong to the same user
+        assert token1.user_id == token2.user_id
 
 
 # me
