@@ -95,6 +95,7 @@ def test_login_nonexistent_user():
     response = client.post("/auth/login", json=nonexistent_data)
     assert response.status_code == 401
 
+
 # logout
 def test_logout_success():
     # register
@@ -113,21 +114,25 @@ def test_logout_success():
     # check refresh_token is revoked
     with Session(engine) as db:
         refresh_token_hashed = hash_refresh_token(refresh_token)
-        stmt = select(RefreshToken).where(RefreshToken.token_hash == refresh_token_hashed)
+        stmt = select(RefreshToken).where(
+            RefreshToken.token_hash == refresh_token_hashed
+        )
         token = db.execute(stmt).scalar_one_or_none()
         assert token is not None
         assert token.revoked_at is not None
     # logout again
     response = client.post("/auth/logout", json=token_data)
     assert response.status_code == 401
-    # refresh 
+    # refresh
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
+
 
 def test_logout_invalid():
     token_data = {"refresh_token": "this_is_an_invalid_refresh_token"}
     response = client.post("/auth/logout", json=token_data)
     assert response.status_code == 401
+
 
 def test_logout_expired():
     refresh_token = "this_is_a_test_refresh_token"
@@ -146,9 +151,6 @@ def test_logout_expired():
     token_data = {"refresh_token": refresh_token}
     response = client.post("/auth/logout", json=token_data)
     assert response.status_code == 401
-    
-    
-
 
 
 # decode access token
