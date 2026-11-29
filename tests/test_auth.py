@@ -123,8 +123,31 @@ def test_logout_success():
     # refresh 
     response = client.post("/auth/refresh", json=token_data)
     assert response.status_code == 401
-    
 
+def test_logout_invalid():
+    token_data = {"refresh_token": "this_is_an_invalid_refresh_token"}
+    response = client.post("/auth/logout", json=token_data)
+    assert response.status_code == 401
+
+def test_logout_expired():
+    refresh_token = "this_is_a_test_refresh_token"
+    refresh_token_hashed = hash_refresh_token(refresh_token)
+    with Session(engine) as db:
+        user = User(id=123, email="valid-email@example.com", hashed_password="abcdefg")
+        test_token = RefreshToken(
+            user_id=123,
+            token_hash=refresh_token_hashed,
+            expires_at=datetime.now(timezone.utc) - timedelta(days=7),
+        )
+        db.add(user)
+        db.flush()
+        db.add(test_token)
+        db.commit()
+    token_data = {"refresh_token": refresh_token}
+    response = client.post("/auth/logout", json=token_data)
+    assert response.status_code == 401
+    
+    
 
 
 
@@ -215,7 +238,7 @@ def test_refresh_token_invalid():
 
 # expired
 def test_refresh_token_expired():
-    refresh_token = "this_is_a_test_refresh_token_hashed"
+    refresh_token = "this_is_a_test_refresh_token"
     refresh_token_hashed = hash_refresh_token(refresh_token)
     with Session(engine) as db:
         user = User(id=123, email="valid-email@example.com", hashed_password="abcdefg")
@@ -235,7 +258,7 @@ def test_refresh_token_expired():
 
 # haven't expired, but revoked
 def test_refresh_token_revoked():
-    refresh_token = "this_is_a_test_refresh_token_hashed"
+    refresh_token = "this_is_a_test_refresh_token"
     refresh_token_hashed = hash_refresh_token(refresh_token)
     with Session(engine) as db:
         user = User(id=123, email="valid-email@example.com", hashed_password="abcdefg")
