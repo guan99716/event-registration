@@ -24,6 +24,7 @@ bearer_auth = HTTPBearer()
 password_hash = PasswordHash.recommended()
 
 
+# register
 @auth_router.post("/register", status_code=201)
 def register(user_data: UserCreate, db: Session = Depends(get_db)) -> dict[str, str]:
     stmt = select(User).where(User.email == user_data.email)
@@ -39,6 +40,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)) -> dict[str, 
         return {"message": "Registration complete"}
 
 
+# login
 @auth_router.post("/login", status_code=200)
 def login(user_data: UserLogin, db: Session = Depends(get_db)) -> dict[str, str]:
     stmt = select(User).where(User.email == user_data.email)
@@ -69,6 +71,30 @@ def login(user_data: UserLogin, db: Session = Depends(get_db)) -> dict[str, str]
             raise HTTPException(status_code=401, detail="Invalid email or password")
 
 
+# logout
+@auth_router.post("/logout", status_code=200)
+def logout(data: RefreshTokenRequest, db: Session = Depends(get_db)):
+    refresh_token_hashed = hash_refresh_token(data.refresh_token)
+    stmt = (
+        select(RefreshToken)
+        .where(refresh_token_hashed == RefreshToken.token_hash)
+        .with_for_update()
+    )
+    stored_token = db.execute(stmt).scalar_one_or_none()
+    if not stored_token:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    elif (
+        datetime.now(timezone.utc) >= stored_token.expires_at
+        or stored_token.revoked_at is not None
+    ):
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    else:
+        stored_token.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"message": "log out successful"}
+
+
+# me
 # use Depencds(bearer_auth) to get bearer token
 @auth_router.get("/me", status_code=200)
 def get_current_user(
@@ -97,10 +123,15 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid user id")
 
 
+# refresh
 @auth_router.post("/refresh", status_code=200)
 def request_refresh_token(data: RefreshTokenRequest, db: Session = Depends(get_db)):
     refresh_token_hashed = hash_refresh_token(data.refresh_token)
-    stmt = select(RefreshToken).where(refresh_token_hashed == RefreshToken.token_hash).with_for_update()
+    stmt = (
+        select(RefreshToken)
+        .where(refresh_token_hashed == RefreshToken.token_hash)
+        .with_for_update()
+    )
     stored_token = db.execute(stmt).scalar_one_or_none()
     if not stored_token:
         raise HTTPException(status_code=401, detail="Invalid fresh token")

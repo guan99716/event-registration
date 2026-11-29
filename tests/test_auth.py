@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from app.main import app
 from app.services.auth import (
@@ -231,15 +232,22 @@ def test_refresh_token_concurrent():
     assert response.status_code == 200
     refresh_token = response.json()["refresh_token"]
     token_data = {"refresh_token": refresh_token}
+    barrier = Barrier(2, timeout=5)
+
+    def task():
+        barrier.wait()
+        return client.post("/auth/refresh", json=token_data)
+
     with ThreadPoolExecutor(max_workers=2) as executor:
-        future1 = executor.submit(client.post, "/auth/refresh", json=token_data)
-        future2 = executor.submit(client.post, "/auth/refresh", json=token_data)
+        future1 = executor.submit(task)
+        future2 = executor.submit(task)
         response1 = future1.result()
         response2 = future2.result()
         # one of them would succeed
         assert (response1.status_code == 200 and response2.status_code == 401) or (
             response2.status_code == 200 and response1.status_code == 401
         )
+
     old_token = refresh_token
     if response1.status_code == 200:
         new_token = response1.json()["refresh_token"]
