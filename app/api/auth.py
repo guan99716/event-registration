@@ -3,7 +3,6 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from pwdlib import PasswordHash
-import jwt
 from datetime import datetime, timezone, timedelta
 
 from app.schemas.user import UserCreate, UserLogin
@@ -11,9 +10,9 @@ from app.schemas.auth import RefreshTokenRequest
 from app.models.user import User
 from app.models.refresh_token import RefreshToken
 from app.database import get_db
+from app.dependencies import get_current_user
 from app.services.auth import (
     create_access_token,
-    decode_access_token,
     generate_refresh_token,
     hash_refresh_token,
 )
@@ -95,32 +94,9 @@ def logout(data: RefreshTokenRequest, db: Session = Depends(get_db)):
 
 
 # me
-# use Depencds(bearer_auth) to get bearer token
 @auth_router.get("/me", status_code=200)
-def get_current_user(
-    auth: HTTPAuthorizationCredentials = Depends(bearer_auth),
-    db: Session = Depends(get_db),
-):
-    # payload should contains sub and exp
-    try:
-        payload = decode_access_token(auth.credentials)
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-    sub = payload["sub"]
-
-    # user_id should be integer
-    try:
-        user_id = int(sub)
-    except (ValueError, TypeError):
-        raise HTTPException(status_code=401, detail="Invalid user id")
-
-    # query the user table to find user data, where User.id == user_id
-    stmt = select(User).where(User.id == user_id)
-    user = db.execute(stmt).scalar_one_or_none()
-    if user:
-        return {"id": user.id, "email": user.email, "role": user.role}
-    else:
-        raise HTTPException(status_code=401, detail="Invalid user id")
+def get_me(user: User = Depends(get_current_user)):
+    return {"id": user.id, "email": user.email, "role": user.role}
 
 
 # refresh
