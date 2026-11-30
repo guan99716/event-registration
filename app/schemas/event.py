@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field, AwareDatetime
+from pydantic import BaseModel, Field, AwareDatetime, model_validator
+from typing import Self
 
 class EventCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
@@ -6,4 +7,10 @@ class EventCreate(BaseModel):
     location: str = Field(min_length=1, max_length=200)
     start_at: AwareDatetime
     end_at: AwareDatetime
-    capacity: int = Field(gt=0) 
+    capacity: int = Field(gt=0)
+    
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        if self.start_at >= self.end_at:
+            raise ValueError("end_at must be later than start_at")
+        return self
