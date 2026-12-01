@@ -3,6 +3,7 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
+import jwt
 from app.models.user import User
 from app.models.event import Event
 from app.main import app
@@ -86,7 +87,8 @@ def test_create_event_forbidden():
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
-        
+
+
 def test_create_event_invalid_token():
     headers = {"Authorization": "Bearer invalid-token"}
     event_data = {
@@ -103,7 +105,8 @@ def test_create_event_invalid_token():
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
-        
+
+
 def test_create_event_without_token():
     event_data = {
         "title": "test_title",
@@ -119,4 +122,40 @@ def test_create_event_without_token():
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
-    
+
+
+def test_create_event_expired_token():
+    # create an admin account
+    password = "Test123456!"
+    admin = User(
+        id=123,
+        email="valid-email@example.com",
+        hashed_password=password_hash.hash(password),
+        role="admin",
+    )
+    with Session(engine) as db:
+        db.add(admin)
+        db.commit()
+    payload = {
+        "sub": str(123),
+        "exp": datetime.now(timezone.utc) - timedelta(minutes=15),
+    }
+    # create event with expired access token
+    event_data = {
+        "title": "test_title",
+        "description": "test_desc",
+        "location": "test_location",
+        "start_at": datetime.now(timezone.utc).isoformat(),
+        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "capacity": 100,
+    }
+    expired_token = jwt.encode(
+        payload=payload, key=settings.jwt_secret_key, algorithm="HS256"
+    )
+    headers = {"Authorization": f"Bearer {expired_token}"}
+    response = client.post("/events", headers=headers, json=event_data)
+    assert response.status_code == 401
+    with Session(engine) as db:
+        stmt = select(Event)
+        result = db.execute(stmt).scalar_one_or_none()
+        assert result is None
