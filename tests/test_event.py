@@ -103,3 +103,20 @@ def test_create_event_invalid_token():
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
+        
+def test_create_event_without_token():
+    event_data = {
+        "title": "test_title",
+        "description": "test_desc",
+        "location": "test_location",
+        "start_at": datetime.now(timezone.utc).isoformat(),
+        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "capacity": 100,
+    }
+    response = client.post("/events", json=event_data)
+    assert response.status_code == 401
+    with Session(engine) as db:
+        stmt = select(Event)
+        result = db.execute(stmt).scalar_one_or_none()
+        assert result is None
+    
