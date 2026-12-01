@@ -60,6 +60,7 @@ def test_create_event_success():
         assert event.registered_count == 0
         assert event.status == "draft"
 
+
 def test_create_event_forbidden():
     # register
     user_data = {"email": "valid-email@example.com", "password": "Test123456!"}
@@ -85,4 +86,20 @@ def test_create_event_forbidden():
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
-    
+        
+def test_create_event_invalid_token():
+    headers = {"Authorization": "Bearer invalid-token"}
+    event_data = {
+        "title": "test_title",
+        "description": "test_desc",
+        "location": "test_location",
+        "start_at": datetime.now(timezone.utc).isoformat(),
+        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "capacity": 100,
+    }
+    response = client.post("/events", json=event_data, headers=headers)
+    assert response.status_code == 401
+    with Session(engine) as db:
+        stmt = select(Event)
+        result = db.execute(stmt).scalar_one_or_none()
+        assert result is None
