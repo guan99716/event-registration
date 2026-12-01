@@ -136,10 +136,6 @@ def test_create_event_expired_token():
     with Session(engine) as db:
         db.add(admin)
         db.commit()
-    payload = {
-        "sub": str(123),
-        "exp": datetime.now(timezone.utc) - timedelta(minutes=15),
-    }
     # create event with expired access token
     event_data = {
         "title": "test_title",
@@ -149,12 +145,52 @@ def test_create_event_expired_token():
         "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
         "capacity": 100,
     }
+    payload = {
+        "sub": str(123),
+        "exp": datetime.now(timezone.utc) - timedelta(minutes=15),
+    }
     expired_token = jwt.encode(
         payload=payload, key=settings.jwt_secret_key, algorithm="HS256"
     )
     headers = {"Authorization": f"Bearer {expired_token}"}
-    response = client.post("/events", headers=headers, json=event_data)
+    response = client.post("/events", json=event_data, headers=headers)
     assert response.status_code == 401
+    with Session(engine) as db:
+        stmt = select(Event)
+        result = db.execute(stmt).scalar_one_or_none()
+        assert result is None
+
+
+def test_create_event_invalid_capacity():
+    # create an admin account
+    password = "Test123456!"
+    admin = User(
+        id=123,
+        email="valid-email@example.com",
+        hashed_password=password_hash.hash(password),
+        role="admin",
+    )
+    with Session(engine) as db:
+        db.add(admin)
+        db.commit()
+    # log in and obtain an access token
+    user_data = {"email": "valid-email@example.com", "password": password}
+    response = client.post("/auth/login", json=user_data)
+    assert response.status_code == 200
+    # send valid event data to POST /events with the access token
+    access_token = response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {access_token}"}
+    # set capacity to 0
+    invalid_event_data = {
+        "title": "test_title",
+        "description": "test_desc",
+        "location": "test_location",
+        "start_at": datetime.now(timezone.utc).isoformat(),
+        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "capacity": 0,
+    }
+    response = client.post("/events", json=invalid_event_data, headers=headers)
+    assert response.status_code == 422
     with Session(engine) as db:
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
