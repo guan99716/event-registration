@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from pwdlib import PasswordHash
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
+from datetime import datetime, timedelta, timezone
 from app.database import engine
 from app.models.user import User
 from app.config import settings
@@ -68,3 +69,15 @@ def user_headers():
     assert response.status_code == 200
     access_token = response.json()["access_token"]
     return {"Authorization": f"Bearer {access_token}"}
+
+
+@pytest.fixture
+def event_data():
+    return {
+        "title": "test_title",
+        "description": "test_desc",
+        "location": "test_location",
+        "start_at": datetime.now(timezone.utc).isoformat(),
+        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "capacity": 100,
+    }

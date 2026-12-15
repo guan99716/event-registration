@@ -16,16 +16,8 @@ engine = create_engine(settings.database_url)
 password_hash = PasswordHash.recommended()
 
 # create event
-def test_create_event_success(admin_headers):
+def test_create_event_success(admin_headers, event_data):
     # send valid event data to POST /events with the access token
-    event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
     assert "id" in response.json()
