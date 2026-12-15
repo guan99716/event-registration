@@ -15,6 +15,7 @@ client = TestClient(app)
 engine = create_engine(settings.database_url)
 password_hash = PasswordHash.recommended()
 
+
 # create event
 def test_create_event_success(admin_headers, event_data):
     # send valid event data to POST /events with the access token
@@ -37,15 +38,7 @@ def test_create_event_success(admin_headers, event_data):
         assert event.status == "draft"
 
 
-def test_create_event_forbidden(user_headers):
-    event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
+def test_create_event_forbidden(user_headers, event_data):
     response = client.post("/events", json=event_data, headers=user_headers)
     assert response.status_code == 403
     with Session(engine) as db:
@@ -54,16 +47,8 @@ def test_create_event_forbidden(user_headers):
         assert result is None
 
 
-def test_create_event_invalid_token():
+def test_create_event_invalid_token(event_data):
     headers = {"Authorization": "Bearer invalid-token"}
-    event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
     response = client.post("/events", json=event_data, headers=headers)
     assert response.status_code == 401
     with Session(engine) as db:
@@ -72,15 +57,7 @@ def test_create_event_invalid_token():
         assert result is None
 
 
-def test_create_event_without_token():
-    event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
+def test_create_event_without_token(event_data):
     response = client.post("/events", json=event_data)
     assert response.status_code == 401
     with Session(engine) as db:
@@ -89,7 +66,7 @@ def test_create_event_without_token():
         assert result is None
 
 
-def test_create_event_expired_token():
+def test_create_event_expired_token(event_data):
     # create an admin account
     password = "Test123456!"
     admin = User(
@@ -102,14 +79,6 @@ def test_create_event_expired_token():
         db.add(admin)
         db.commit()
     # create event with expired access token
-    event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
     payload = {
         "sub": str(123),
         "exp": datetime.now(timezone.utc) - timedelta(minutes=15),
@@ -126,18 +95,11 @@ def test_create_event_expired_token():
         assert result is None
 
 
-def test_create_event_invalid_capacity(admin_headers):
+def test_create_event_invalid_capacity(admin_headers, event_data):
     # send valid event data to POST /events with the access token
     # set capacity to 0
-    invalid_event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
-        "capacity": 0,
-    }
-    response = client.post("/events", json=invalid_event_data, headers=admin_headers)
+    event_data["capacity"] = 0
+    response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 422
     with Session(engine) as db:
         stmt = select(Event)
@@ -145,18 +107,11 @@ def test_create_event_invalid_capacity(admin_headers):
         assert result is None
 
 
-def test_create_event_invalid_time_order(admin_headers):
+def test_create_event_invalid_time_order(admin_headers, event_data):
     # send valid event data to POST /events with the access token
     # set end_at earlier than start_at
-    invalid_event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": datetime.now(timezone.utc).isoformat(),
-        "end_at": (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(),
-        "capacity": 100,
-    }
-    response = client.post("/events", json=invalid_event_data, headers=admin_headers)
+    event_data["end_at"] = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 422
     with Session(engine) as db:
         stmt = select(Event)
@@ -164,19 +119,12 @@ def test_create_event_invalid_time_order(admin_headers):
         assert result is None
 
 
-def test_create_event_without_timezone(admin_headers):
+def test_create_event_without_timezone(admin_headers, event_data):
     # set start_at without timezone information
-    invalid_event_data = {
-        "title": "test_title",
-        "description": "test_desc",
-        "location": "test_location",
-        "start_at": (datetime.now() - timedelta(days=7)).isoformat(),
-        "end_at": datetime.now(timezone.utc).isoformat(),
-        "capacity": 100,
-    }
-    response = client.post("/events", json=invalid_event_data, headers=admin_headers)
+    event_data["start_at"] = (datetime.now() - timedelta(days=7)).isoformat()
+    response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 422
     with Session(engine) as db:
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
-        assert result is None  
+        assert result is None
