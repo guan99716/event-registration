@@ -47,3 +47,24 @@ def admin_headers():
     assert response.status_code == 200
     access_token = response.json()["access_token"]
     return {"Authorization": f"Bearer {access_token}"}
+
+
+@pytest.fixture
+def user_headers():
+    # 1. create the regular user
+    password = "Test123456!"
+    user = User(
+        id=456,
+        email="user@example.com",
+        hashed_password=password_hash.hash(password),
+        role="user",
+    )
+    with Session(engine) as db:
+        db.add(user)
+        db.commit()
+    # 2. log in and get the access token
+    user_data = {"email": "user@example.com", "password": password}
+    response = client.post("/auth/login", json=user_data)
+    assert response.status_code == 200
+    access_token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {access_token}"}

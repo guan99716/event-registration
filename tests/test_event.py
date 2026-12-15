@@ -45,17 +45,7 @@ def test_create_event_success(admin_headers):
         assert event.status == "draft"
 
 
-def test_create_event_forbidden():
-    # register
-    user_data = {"email": "valid-email@example.com", "password": "Test123456!"}
-    response = client.post("/auth/register", json=user_data)
-    assert response.status_code == 201
-    # login and obtain an access token
-    response = client.post("/auth/login", json=user_data)
-    assert response.status_code == 200
-    # send valid event data to POST /events with the access token
-    access_token = response.json()["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
+def test_create_event_forbidden(user_headers):
     event_data = {
         "title": "test_title",
         "description": "test_desc",
@@ -64,7 +54,7 @@ def test_create_event_forbidden():
         "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
         "capacity": 100,
     }
-    response = client.post("/events", json=event_data, headers=headers)
+    response = client.post("/events", json=event_data, headers=user_headers)
     assert response.status_code == 403
     with Session(engine) as db:
         stmt = select(Event)
