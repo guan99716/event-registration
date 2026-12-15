@@ -42,8 +42,8 @@ def admin_headers():
         db.add(admin)
         db.commit()
     # 2. log in and get the access token
-    user_data = {"email": "valid-email@example.com", "password": password}
+    user_data = {"email": "admin@example.com", "password": password}
     response = client.post("/auth/login", json=user_data)
-    access_token = response.json()["access_token"]
     assert response.status_code == 200
+    access_token = response.json()["access_token"]
     return {"Authorization": f"Bearer {access_token}"}

@@ -16,25 +16,8 @@ engine = create_engine(settings.database_url)
 password_hash = PasswordHash.recommended()
 
 # create event
-def test_create_event_success():
-    # create an admin account
-    password = "Test123456!"
-    admin = User(
-        id=123,
-        email="valid-email@example.com",
-        hashed_password=password_hash.hash(password),
-        role="admin",
-    )
-    with Session(engine) as db:
-        db.add(admin)
-        db.commit()
-    # log in and obtain an access token
-    user_data = {"email": "valid-email@example.com", "password": password}
-    response = client.post("/auth/login", json=user_data)
-    assert response.status_code == 200
+def test_create_event_success(admin_headers):
     # send valid event data to POST /events with the access token
-    access_token = response.json()["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
     event_data = {
         "title": "test_title",
         "description": "test_desc",
@@ -43,7 +26,7 @@ def test_create_event_success():
         "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
         "capacity": 100,
     }
-    response = client.post("/events", json=event_data, headers=headers)
+    response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
     assert "id" in response.json()
     event_id = response.json()["id"]

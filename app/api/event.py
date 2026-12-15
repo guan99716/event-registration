@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.schemas.event import EventCreate, EventResponse
 from app.dependencies import require_admin, get_current_user
-from app.services import get_db
+from app.database import get_db
 from app.models import User, Event
 
 event_router = APIRouter(prefix="/events")
