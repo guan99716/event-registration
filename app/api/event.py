@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.schemas.event import EventCreate
-from app.dependencies import require_admin
-from app.database import get_db
+from sqlalchemy import select
+from app.schemas.event import EventCreate, EventResponse
+from app.dependencies import require_admin, get_current_user
+from app.services import get_db
 from app.models import User, Event
 
 event_router = APIRouter(prefix="/events")
@@ -26,3 +27,17 @@ def create_event(
     db.add(event)
     db.commit()
     return {"id": event.id}
+
+
+@event_router.get("/{event_id}", status_code=200, response_model=EventResponse)
+def get_event(
+    event_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    # look up event by event_id in database
+    stmt = select(Event).where(Event.id == event_id)
+    event = db.execute(stmt).scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if event.status == "draft" and user.role != "admin":
+        raise HTTPException(status_code=404, detail="Event not found")
+    return event
