@@ -144,25 +144,8 @@ def test_create_event_expired_token():
         assert result is None
 
 
-def test_create_event_invalid_capacity():
-    # create an admin account
-    password = "Test123456!"
-    admin = User(
-        id=123,
-        email="valid-email@example.com",
-        hashed_password=password_hash.hash(password),
-        role="admin",
-    )
-    with Session(engine) as db:
-        db.add(admin)
-        db.commit()
-    # log in and obtain an access token
-    user_data = {"email": "valid-email@example.com", "password": password}
-    response = client.post("/auth/login", json=user_data)
-    assert response.status_code == 200
+def test_create_event_invalid_capacity(admin_headers):
     # send valid event data to POST /events with the access token
-    access_token = response.json()["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
     # set capacity to 0
     invalid_event_data = {
         "title": "test_title",
@@ -172,7 +155,7 @@ def test_create_event_invalid_capacity():
         "end_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
         "capacity": 0,
     }
-    response = client.post("/events", json=invalid_event_data, headers=headers)
+    response = client.post("/events", json=invalid_event_data, headers=admin_headers)
     assert response.status_code == 422
     with Session(engine) as db:
         stmt = select(Event)
