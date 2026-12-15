@@ -1,15 +1,49 @@
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from pwdlib import PasswordHash
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
 from app.database import engine
+from app.models.user import User
+from app.config import settings
+from app.main import app
+
+client = TestClient(app)
+engine = create_engine(settings.database_url)
+password_hash = PasswordHash.recommended()
+
 
 @pytest.fixture(autouse=True)
 def clean_test_db():
     assert engine.url.database == "event_test_db"
 
     with Session(engine) as db:
-        db.execute(text(
-            "TRUNCATE TABLE users, events, registrations, "
-            "refresh_tokens RESTART IDENTITY CASCADE"
-        ))
+        db.execute(
+            text(
+                "TRUNCATE TABLE users, events, registrations, "
+                "refresh_tokens RESTART IDENTITY CASCADE"
+            )
+        )
         db.commit()
+
+
+@pytest.fixture
+def admin_headers():
+    # 1. create the admin user
+    password = "Test123456!"
+    admin = User(
+        id=123,
+        email="admin@example.com",
+        hashed_password=password_hash.hash(password),
+        role="admin",
+    )
+    with Session(engine) as db:
+        db.add(admin)
+        db.commit()
+    # 2. log in and get the access token
+    user_data = {"email": "valid-email@example.com", "password": password}
+    response = client.post("/auth/login", json=user_data)
+    access_token = response.json()["access_token"]
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {access_token}"}

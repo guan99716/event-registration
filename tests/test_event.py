@@ -15,7 +15,7 @@ client = TestClient(app)
 engine = create_engine(settings.database_url)
 password_hash = PasswordHash.recommended()
 
-
+# create event
 def test_create_event_success():
     # create an admin account
     password = "Test123456!"
@@ -266,4 +266,4 @@ def test_create_event_without_timezone():
     with Session(engine) as db:
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
-        assert result is None
+        assert result is None  
