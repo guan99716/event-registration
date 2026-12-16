@@ -41,3 +41,14 @@ def get_event(
     if event.status == "draft" and user.role != "admin":
         raise HTTPException(status_code=404, detail="Event not found")
     return event
+
+
+@event_router.get("", status_code=200, response_model=list[EventResponse])
+def list_events(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # regular user can see all events except draft
+    stmt = select(Event)
+    if user.role != "admin":
+        stmt = stmt.where(Event.status != "draft")
+    stmt = stmt.order_by(Event.start_at)
+    events = db.execute(stmt).scalars().all()
+    return events
