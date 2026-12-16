@@ -128,8 +128,10 @@ def test_create_event_without_timezone(admin_headers, event_data):
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
 
+
 # get event
 def test_get_event_published_success(admin_headers, user_headers, event_data):
+    # test every regular user (or admin) can get event that published
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
     event_id = response.json()["id"]
@@ -139,8 +141,13 @@ def test_get_event_published_success(admin_headers, user_headers, event_data):
         event.status = "published"
         db.commit()
 
-    response = client.get(f"/events/{event_id}",headers=user_headers)
+    response = client.get(f"/events/{event_id}", headers=user_headers)
     assert response.status_code == 200
     assert response.json()["id"] == event_id
-    assert response.json()["title"] == event_data["title"]   
-    
+    assert response.json()["title"] == event_data["title"]
+
+
+def test_get_event_not_found(user_headers):
+    response = client.get("/events/999999", headers=user_headers)
+    assert response.status_code == 404
+
