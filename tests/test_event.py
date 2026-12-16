@@ -238,3 +238,27 @@ def test_list_events_sorted_by_start_at(admin_headers, event_data):
     assert response.status_code == 200
     ids = [event["id"] for event in response.json()]
     assert ids == [earlier_id, later_id]
+
+
+def test_list_events_limit(admin_headers, event_data):
+    # create three events
+    for _ in range(3):
+        response = client.post("/events", json=event_data, headers=admin_headers)
+        assert response.status_code == 201
+    # list events with limit
+    response = client.get("/events?limit=2", headers=admin_headers)
+    assert response.status_code == 200
+    events = response.json()
+    assert len(events) == 2
+
+def test_list_events_offset(admin_headers, event_data):
+    # Assume there are A, B, and C, limit=2 & offset=2. We expect that the output is [C]
+    ids = []
+    for _ in range(3):
+        response = client.post("/events", json=event_data, headers=admin_headers)
+        assert response.status_code == 201
+        ids.append(response.json()["id"])
+    response = client.get("/events?limit=2&offset=2", headers=admin_headers)
+    events = response.json()
+    assert len(events) == 1
+    assert events[0]["id"] == ids[-1]
