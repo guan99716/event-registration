@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.schemas.event import EventCreate, EventResponse
@@ -44,11 +44,18 @@ def get_event(
 
 
 @event_router.get("", status_code=200, response_model=list[EventResponse])
-def list_events(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_events(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     # regular user can see all events except draft
     stmt = select(Event)
     if user.role != "admin":
         stmt = stmt.where(Event.status != "draft")
-    stmt = stmt.order_by(Event.start_at)
+    stmt = stmt.order_by(Event.start_at, Event.id)
+    stmt = stmt.limit(limit)
+    stmt = stmt.offset(offset)
     events = db.execute(stmt).scalars().all()
     return events
