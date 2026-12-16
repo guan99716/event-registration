@@ -131,7 +131,7 @@ def test_create_event_without_timezone(admin_headers, event_data):
 
 # get event
 def test_get_event_published_success(admin_headers, user_headers, event_data):
-    # test every regular user (or admin) can get event that published
+    # test every user (or admin) can get event that published
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
     event_id = response.json()["id"]
@@ -153,7 +153,7 @@ def test_get_event_not_found(user_headers):
 
 
 def test_get_event_draft_hidden_from_user(admin_headers, user_headers, event_data):
-    # check regular can't see the event that is draft
+    # check user can't see the event that is draft
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
     event_id = response.json()["id"]
@@ -171,4 +171,26 @@ def test_get_event_draft_visible_to_admin(admin_headers, event_data):
     assert response.status_code == 200
     assert response.json()["id"] == event_id
     assert response.json()["status"] == "draft"
-    
+
+
+# list events
+def test_list_events_hides_drafts_from_user(admin_headers, user_headers, event_data):
+    # create two events
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    published_id = response.json()["id"]
+
+    # publish the second event
+    with Session(engine) as db:
+        event = db.get(Event, published_id)
+        event.status = "published"
+        db.commit()
+
+    # list events by user
+    response = client.get("/events", headers=user_headers)
+    assert response.status_code == 200
+    events = response.json()
+    assert len(events) == 1
+    assert events[0]["id"] == published_id
