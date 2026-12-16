@@ -251,6 +251,7 @@ def test_list_events_limit(admin_headers, event_data):
     events = response.json()
     assert len(events) == 2
 
+
 def test_list_events_offset(admin_headers, event_data):
     # Assume there are A, B, and C, limit=2 & offset=2. We expect that the output is [C]
     ids = []
@@ -262,3 +263,12 @@ def test_list_events_offset(admin_headers, event_data):
     events = response.json()
     assert len(events) == 1
     assert events[0]["id"] == ids[-1]
+
+
+def test_list_events_invalid_pagination(user_headers):
+    response = client.get("/events?limit=0", headers=user_headers)
+    assert response.status_code == 422
+    response = client.get("/events?limit=101", headers=user_headers)
+    assert response.status_code == 422
+    response = client.get("/events?offset=-1", headers=user_headers)
+    assert response.status_code == 422
