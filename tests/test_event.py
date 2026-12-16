@@ -151,3 +151,13 @@ def test_get_event_not_found(user_headers):
     response = client.get("/events/999999", headers=user_headers)
     assert response.status_code == 404
 
+
+def test_get_event_draft_hidden_from_user(admin_headers, user_headers, event_data):
+    # check regular can't see the event that is draft
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+
+    response = client.get(f"/events/{event_id}", headers=user_headers)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
