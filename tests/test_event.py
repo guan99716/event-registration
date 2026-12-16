@@ -1,5 +1,4 @@
 from fastapi.testclient import TestClient
-import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
@@ -128,3 +127,20 @@ def test_create_event_without_timezone(admin_headers, event_data):
         stmt = select(Event)
         result = db.execute(stmt).scalar_one_or_none()
         assert result is None
+
+# get event
+def test_get_event_published_success(admin_headers, user_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    # change the event to "published"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        event.status = "published"
+        db.commit()
+
+    response = client.get(f"/events/{event_id}",headers=user_headers)
+    assert response.status_code == 200
+    assert response.json()["id"] == event_id
+    assert response.json()["title"] == event_data["title"]   
+    
