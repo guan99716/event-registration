@@ -194,3 +194,25 @@ def test_list_events_hides_drafts_from_user(admin_headers, user_headers, event_d
     events = response.json()
     assert len(events) == 1
     assert events[0]["id"] == published_id
+
+def test_list_events_admin_sees_all(admin_headers, event_data):
+    # create two events
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    draft_id = response.json()["id"]
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    published_id = response.json()["id"]
+    # publish the second event
+    with Session(engine) as db:
+        event = db.get(Event, published_id)
+        event.status = "published"
+        db.commit()
+    # list events by admin
+    response = client.get("/events", headers=admin_headers)
+    assert response.status_code == 200
+    ids = [event["id"] for event in response.json()]
+    events = response.json()
+    assert len(events) == 2
+    assert draft_id in ids
+    assert published_id in ids
