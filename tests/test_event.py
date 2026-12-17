@@ -272,3 +272,21 @@ def test_list_events_invalid_pagination(user_headers):
     assert response.status_code == 422
     response = client.get("/events?offset=-1", headers=user_headers)
     assert response.status_code == 422
+
+def test_list_events_filter_by_status(admin_headers, event_data):
+    # create two events
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    published_id = response.json()["id"]
+    # publish the second event
+    with Session(engine) as db:
+        event = db.get(Event, published_id)
+        event.status = "published"
+        db.commit()
+    response = client.get("/events?status=published", headers=admin_headers)
+    assert response.status_code == 200
+    events = response.json()
+    assert len(events) == 1
+    assert events[0]["id"] == published_id
