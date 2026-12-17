@@ -273,6 +273,7 @@ def test_list_events_invalid_pagination(user_headers):
     response = client.get("/events?offset=-1", headers=user_headers)
     assert response.status_code == 422
 
+
 def test_list_events_filter_by_status(admin_headers, event_data):
     # create two events
     response = client.post("/events", json=event_data, headers=admin_headers)
@@ -290,3 +291,15 @@ def test_list_events_filter_by_status(admin_headers, event_data):
     events = response.json()
     assert len(events) == 1
     assert events[0]["id"] == published_id
+
+
+def test_list_events_user_filter_draft_returns_empty(
+    user_headers, admin_headers, event_data
+):
+    # create a draft event
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+
+    response = client.get("/events?status=draft", headers=user_headers)
+    assert response.status_code == 200
+    assert response.json() == []
