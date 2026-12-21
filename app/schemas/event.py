@@ -29,3 +29,22 @@ class EventResponse(BaseModel):
     start_at: AwareDatetime
     end_at: AwareDatetime
     created_at: AwareDatetime
+
+
+class EventUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    location: str | None = Field(default=None, min_length=1, max_length=200)
+    start_at: AwareDatetime | None = None
+    end_at: AwareDatetime | None = None
+    capacity: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        if (
+            self.start_at is not None
+            and self.end_at is not None
+            and self.start_at >= self.end_at
+        ):
+            raise ValueError("end_at must be later than start_at")
+        return self
