@@ -1,4 +1,11 @@
-from pydantic import BaseModel, Field, AwareDatetime, model_validator, ConfigDict
+from pydantic import (
+    BaseModel,
+    Field,
+    AwareDatetime,
+    model_validator,
+    ConfigDict,
+    field_validator,
+)
 from typing import Self
 
 
@@ -38,6 +45,14 @@ class EventUpdate(BaseModel):
     start_at: AwareDatetime | None = None
     end_at: AwareDatetime | None = None
     capacity: int | None = Field(default=None, gt=0)
+
+    # should not send the data like {"capacity": null}
+    @field_validator("title", "location", "start_at", "end_at", "capacity")
+    @classmethod
+    def not_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null")
+        return value
 
     @model_validator(mode="after")
     def check_order(self) -> Self:
