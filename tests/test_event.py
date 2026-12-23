@@ -303,3 +303,20 @@ def test_list_events_user_filter_draft_returns_empty(
     response = client.get("/events?status=draft", headers=user_headers)
     assert response.status_code == 200
     assert response.json() == []
+
+
+# update event
+def test_update_event_success(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.patch(
+        f"/events/{event_id}", json={"title": "New title"}, headers=admin_headers
+    )
+    assert response.status_code == 200
+    assert response.json()["title"] == "New title"
+    assert response.json()["location"] == event_data["location"]
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.title == "New title"
+        assert event.location == event_data["location"]
