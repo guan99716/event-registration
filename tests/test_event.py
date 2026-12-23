@@ -357,3 +357,20 @@ def test_update_event_cancelled(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.title == event_data["title"]
+
+def test_update_event_capacity_below_registered(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        event.registered_count = 50
+        db.commit()
+    response = client.patch(
+        f"/events/{event_id}", json={"capacity": 30}, headers=admin_headers
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Capacity cannot be less than registered count"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.capacity == event_data["capacity"]
