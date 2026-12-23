@@ -334,12 +334,14 @@ def test_update_event_forbidden(admin_headers, user_headers, event_data):
         event = db.get(Event, event_id)
         assert event.title == event_data["title"]
 
+
 def test_update_event_not_found(admin_headers):
     response = client.patch(
         "/events/999999", json={"title": "New title"}, headers=admin_headers
     )
     assert response.status_code == 404
     assert response.json()["detail"] == "Event not found"
+
 
 def test_update_event_cancelled(admin_headers, event_data):
     response = client.post("/events", json=event_data, headers=admin_headers)
@@ -358,6 +360,7 @@ def test_update_event_cancelled(admin_headers, event_data):
         event = db.get(Event, event_id)
         assert event.title == event_data["title"]
 
+
 def test_update_event_capacity_below_registered(admin_headers, event_data):
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
@@ -375,6 +378,7 @@ def test_update_event_capacity_below_registered(admin_headers, event_data):
         event = db.get(Event, event_id)
         assert event.capacity == event_data["capacity"]
 
+
 def test_update_event_end_before_existing_start(admin_headers, event_data):
     # start_at = now, end_at = now + 7 days
     response = client.post("/events", json=event_data, headers=admin_headers)
@@ -390,3 +394,25 @@ def test_update_event_end_before_existing_start(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.end_at == datetime.fromisoformat(event_data["end_at"])
+
+
+def test_update_event_null_field(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    # patch {"title": None}
+    response = client.patch(
+        f"/events/{event_id}", json={"title": None}, headers=admin_headers
+    )
+    assert response.status_code == 422
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.title == event_data["title"]
+    # patch {"capacity": None}
+    response = client.patch(
+        f"/events/{event_id}", json={"capacity": None}, headers=admin_headers
+    )
+    assert response.status_code == 422
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.capacity == event_data["capacity"]
