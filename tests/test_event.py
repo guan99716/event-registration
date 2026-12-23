@@ -340,3 +340,16 @@ def test_update_event_not_found(admin_headers):
     )
     assert response.status_code == 404
     assert response.json()["detail"] == "Event not found"
+
+def test_update_event_cancelled(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        event.status = "cancelled"
+        db.commit()
+    response = client.patch(
+        f"/events/{event_id}", json={"title": "New title"}, headers=admin_headers
+    )
+    assert response.status_code == 409
