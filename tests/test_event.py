@@ -374,3 +374,19 @@ def test_update_event_capacity_below_registered(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.capacity == event_data["capacity"]
+
+def test_update_event_end_before_existing_start(admin_headers, event_data):
+    # start_at = now, end_at = now + 7 days
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    # change end_at = now - 1 day
+    end_at = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    response = client.patch(
+        f"/events/{event_id}", json={"end_at": end_at}, headers=admin_headers
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "end_at must be later than start_at"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.end_at == datetime.fromisoformat(event_data["end_at"])
