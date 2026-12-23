@@ -333,3 +333,11 @@ def test_update_event_forbidden(admin_headers, user_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.title == event_data["title"]
+
+def test_update_event_not_found(admin_headers, event_data):
+    response = client.patch(
+        f"/events/999999", json={"title": "New title"}, headers=admin_headers
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+    
