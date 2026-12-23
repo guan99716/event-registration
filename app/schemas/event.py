@@ -10,8 +10,9 @@ from typing import Self
 
 
 class EventCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     title: str = Field(min_length=1, max_length=200)
-    description: str | None = None
+    description: str | None = Field(default=None, min_length=1)
     location: str = Field(min_length=1, max_length=200)
     start_at: AwareDatetime
     end_at: AwareDatetime
@@ -39,9 +40,9 @@ class EventResponse(BaseModel):
 
 
 class EventUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = None
+    description: str | None = Field(default=None, min_length=1)
     location: str | None = Field(default=None, min_length=1, max_length=200)
     start_at: AwareDatetime | None = None
     end_at: AwareDatetime | None = None
