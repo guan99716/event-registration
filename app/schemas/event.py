@@ -39,6 +39,7 @@ class EventResponse(BaseModel):
 
 
 class EventUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     location: str | None = Field(default=None, min_length=1, max_length=200)

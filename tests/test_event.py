@@ -353,3 +353,7 @@ def test_update_event_cancelled(admin_headers, event_data):
         f"/events/{event_id}", json={"title": "New title"}, headers=admin_headers
     )
     assert response.status_code == 409
+    assert response.json()["detail"] == "Cancelled events cannot be modified"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.title == event_data["title"]
