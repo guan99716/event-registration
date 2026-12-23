@@ -320,3 +320,16 @@ def test_update_event_success(admin_headers, event_data):
         event = db.get(Event, event_id)
         assert event.title == "New title"
         assert event.location == event_data["location"]
+
+
+def test_update_event_forbidden(admin_headers, user_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.patch(
+        f"/events/{event_id}", json={"title": "New title"}, headers=user_headers
+    )
+    assert response.status_code == 403
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.title == event_data["title"]
