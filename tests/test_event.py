@@ -416,3 +416,15 @@ def test_update_event_null_field(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.capacity == event_data["capacity"]
+
+
+def test_create_event_blank_title(admin_headers, event_data):
+    event_data["title"] = "   "
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 422
+    with Session(engine) as db:
+        event = db.execute(select(Event)).scalar_one_or_none()
+        assert event is None
+
+
+
