@@ -439,6 +439,7 @@ def test_update_event_blank_title(admin_headers, event_data):
         event = db.get(Event, event_id)
         assert event.title == event_data["title"]
 
+
 def test_update_event_unknown_field(admin_headers, event_data):
     response = client.post("/events", json=event_data, headers=admin_headers)
     assert response.status_code == 201
@@ -450,3 +451,17 @@ def test_update_event_unknown_field(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.status == "draft"
+
+
+def test_update_event_clear_description(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.patch(
+        f"/events/{event_id}", json={"description": None}, headers=admin_headers
+    )
+    assert response.status_code == 200
+    assert response.json()["description"] is None
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.description is None
