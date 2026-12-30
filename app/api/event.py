@@ -62,6 +62,7 @@ def list_events(
     events = db.execute(stmt).scalars().all()
     return events
 
+
 @event_router.patch("/{event_id}", response_model=EventResponse)
 def update_event(
     event_id: int,
@@ -74,17 +75,39 @@ def update_event(
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
     if event.status == "cancelled":
-        raise HTTPException(status_code=409, detail="Cancelled events cannot be modified")
+        raise HTTPException(
+            status_code=409, detail="Cancelled events cannot be modified"
+        )
     updates = data.model_dump(exclude_unset=True)
     # updated capacity should not smaller than current registered count
     if "capacity" in updates and updates["capacity"] < event.registered_count:
-        raise HTTPException(status_code=409, detail="Capacity cannot be less than registered count")
+        raise HTTPException(
+            status_code=409, detail="Capacity cannot be less than registered count"
+        )
     new_start = updates.get("start_at", event.start_at)
     new_end = updates.get("end_at", event.end_at)
     if new_end <= new_start:
-        raise HTTPException(status_code=422, detail="end_at must be later than start_at")
+        raise HTTPException(
+            status_code=422, detail="end_at must be later than start_at"
+        )
     for key, value in updates.items():
         setattr(event, key, value)
     db.commit()
     return event
-    
+
+
+@event_router.post("/{event_id}/publish", response_model=EventResponse)
+def publish_event(
+    event_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+):
+    stmt = select(Event).where(Event.id == event_id)
+    event = db.execute(stmt).scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if event.status != "draft":
+        raise HTTPException(
+            status_code=409, detail="Only draft events can be published"
+        )
+    event.status = "published"
+    db.commit()
+    return event

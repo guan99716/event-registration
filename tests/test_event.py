@@ -465,3 +465,63 @@ def test_update_event_clear_description(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.description is None
+
+
+# publish
+def test_publish_event_success(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/publish", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "published"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "published"
+
+
+def test_publish_event_forbidden(admin_headers, user_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/publish", headers=user_headers)
+    assert response.status_code == 403
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "draft"
+
+
+def test_publish_event_not_found(admin_headers):
+    response = client.post("/events/999999/publish", headers=admin_headers)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+def test_publish_event_already_published(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/publish", headers=admin_headers)
+    assert response.status_code == 200
+    response = client.post(f"/events/{event_id}/publish", headers=admin_headers)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Only draft events can be published"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "published"
+
+
+def test_publish_event_cancelled(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        event.status = "cancelled"
+        db.commit()
+    response = client.post(f"/events/{event_id}/publish", headers=admin_headers)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Only draft events can be published"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "cancelled"
