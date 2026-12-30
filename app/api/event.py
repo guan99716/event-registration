@@ -111,3 +111,18 @@ def publish_event(
     event.status = "published"
     db.commit()
     return event
+
+
+@event_router.post("/{event_id}/cancel", response_model=EventResponse)
+def cancel_event(
+    event_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+):
+    stmt = select(Event).where(Event.id == event_id)
+    event = db.execute(stmt).scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if event.status == "cancelled":
+        raise HTTPException(status_code=409, detail="Event already cancelled")
+    event.status = "cancelled"
+    db.commit()
+    return event

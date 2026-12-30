@@ -525,3 +525,61 @@ def test_publish_event_cancelled(admin_headers, event_data):
     with Session(engine) as db:
         event = db.get(Event, event_id)
         assert event.status == "cancelled"
+
+
+# cancel event
+def test_cancel_event_draft_success(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/cancel", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "cancelled"
+
+
+def test_cancel_event_published_success(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/publish", headers=admin_headers)
+    assert response.status_code == 200
+    response = client.post(f"/events/{event_id}/cancel", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "cancelled"
+
+
+def test_cancel_event_forbidden(admin_headers, user_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/cancel", headers=user_headers)
+    assert response.status_code == 403
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "draft"
+
+
+def test_cancel_event_not_found(admin_headers):
+    response = client.post("/events/999999/cancel", headers=admin_headers)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+def test_cancel_event_already_cancelled(admin_headers, event_data):
+    response = client.post("/events", json=event_data, headers=admin_headers)
+    assert response.status_code == 201
+    event_id = response.json()["id"]
+    response = client.post(f"/events/{event_id}/cancel", headers=admin_headers)
+    assert response.status_code == 200
+    response = client.post(f"/events/{event_id}/cancel", headers=admin_headers)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Event already cancelled"
+    with Session(engine) as db:
+        event = db.get(Event, event_id)
+        assert event.status == "cancelled"
