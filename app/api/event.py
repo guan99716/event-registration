@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from typing import Literal
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
-from app.dependencies import require_admin, get_current_user
+from app.dependencies import require_admin, get_current_user, get_event_or_404
 from app.database import get_db
 from app.models import User, Event
 
@@ -34,11 +34,7 @@ def create_event(
 def get_event(
     event_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    # look up event by event_id in database
-    stmt = select(Event).where(Event.id == event_id)
-    event = db.execute(stmt).scalar_one_or_none()
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found")
+    event = get_event_or_404(event_id, db)
     if event.status == "draft" and user.role != "admin":
         raise HTTPException(status_code=404, detail="Event not found")
     return event
@@ -70,10 +66,7 @@ def update_event(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Event).where(Event.id == event_id)
-    event = db.execute(stmt).scalar_one_or_none()
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found")
+    event = get_event_or_404(event_id, db)
     if event.status == "cancelled":
         raise HTTPException(
             status_code=409, detail="Cancelled events cannot be modified"
@@ -100,10 +93,7 @@ def update_event(
 def publish_event(
     event_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)
 ):
-    stmt = select(Event).where(Event.id == event_id)
-    event = db.execute(stmt).scalar_one_or_none()
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found")
+    event = get_event_or_404(event_id, db)
     if event.status != "draft":
         raise HTTPException(
             status_code=409, detail="Only draft events can be published"
@@ -117,10 +107,7 @@ def publish_event(
 def cancel_event(
     event_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)
 ):
-    stmt = select(Event).where(Event.id == event_id)
-    event = db.execute(stmt).scalar_one_or_none()
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found")
+    event = get_event_or_404(event_id, db)
     if event.status == "cancelled":
         raise HTTPException(status_code=409, detail="Event already cancelled")
     event.status = "cancelled"

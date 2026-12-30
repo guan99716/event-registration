@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 import jwt
 
 from app.models.user import User
+from app.models.event import Event
 from app.database import get_db
 from app.services.auth import decode_access_token
 
@@ -43,3 +44,10 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
         return user
     else:
         raise HTTPException(status_code=403, detail="Forbidden")
+
+
+def get_event_or_404(event_id: int, db: Session) -> Event:
+    event = db.get(Event, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return event
