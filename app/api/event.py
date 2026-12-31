@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, update
 from typing import Literal
-from app.schemas.event import EventCreate, EventResponse, EventUpdate
+from app.schemas.event import EventCreate, EventResponse, EventUpdate, RegistrationResponse
 from app.dependencies import require_admin, get_current_user, get_event_or_404
 from app.database import get_db
-from app.models import User, Event
+from app.models import User, Event, Registration
 
 event_router = APIRouter(prefix="/events")
 
@@ -30,7 +30,7 @@ def create_event(
     return {"id": event.id}
 
 
-@event_router.get("/{event_id}", status_code=200, response_model=EventResponse)
+@event_router.get("/{event_id}", response_model=EventResponse)
 def get_event(
     event_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
@@ -40,7 +40,7 @@ def get_event(
     return event
 
 
-@event_router.get("", status_code=200, response_model=list[EventResponse])
+@event_router.get("", response_model=list[EventResponse])
 def list_events(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -113,3 +113,42 @@ def cancel_event(
     event.status = "cancelled"
     db.commit()
     return event
+
+
+@event_router.post(
+    "/{event_id}/registrations",
+    status_code=201,
+    response_model=RegistrationResponse,
+)
+def register_event(
+    event_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    event = get_event_or_404(event_id, db)
+    # user can't register draft event
+    if user.role != "admin" and event.status == "draft":
+        raise HTTPException(status_code=404, detail="Event not found")
+    # user and admin can only register published events
+    if event.status != "published":
+        raise HTTPException(
+            status_code=409, detail="Only published events can be registered"
+        )
+    # user can't register twice
+    registration = db.execute(
+        select(Registration).where(
+            Registration.event_id == event_id, Registration.user_id == user.id
+        )
+    ).scalar_one_or_none()
+    if registration:
+        raise HTTPException(status_code=409, detail="Already registered")
+    # conditional update
+    result = db.execute(
+        update(Event)
+        .where(Event.id == event_id, Event.registered_count < Event.capacity)
+        .values(registered_count=Event.registered_count + 1)
+    )
+    if result.rowcount == 1:
+        status = "confirmed"
+    elif result.rowcount == 0:
+        status = "waitlisted"
+    db.add(Registration(user_id=user.id, event_id=event_id, status=status))
+    db.commit()

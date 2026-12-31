@@ -65,3 +65,13 @@ class EventUpdate(BaseModel):
         ):
             raise ValueError("end_at must be later than start_at")
         return self
+
+
+class RegistrationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    user_id: int
+    event_id: int
+    status: str
+    created_at: AwareDatetime
+    cancelled_at: AwareDatetime | None
